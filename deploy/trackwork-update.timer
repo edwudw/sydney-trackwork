@@ -1,0 +1,9 @@
+[Unit]
+Description=Run Sydney Trains trackwork updater daily at 04:00 Sydney time
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 Australia/Sydney
+Persistent=true
+
+[Install]
+WantedBy=timers.target

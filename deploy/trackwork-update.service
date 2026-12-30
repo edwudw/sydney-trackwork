@@ -1,0 +1,11 @@
+[Unit]
+Description=Update Sydney Trains trackwork JSON for trackwork.edwardwebb.org
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/trackwork.env
+ExecStart=/usr/bin/python3 /var/www/trackwork.edwardwebb.org/scripts/update_trackwork.py
+User=www-data
+Group=www-data

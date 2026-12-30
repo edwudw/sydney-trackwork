@@ -1,0 +1,331 @@
+{
+  "meta": {
+    "site": "trackwork.edwardwebb.org",
+    "updated_at": "2026-12-30T14:00:00+11:00",
+    "published_through": "2027-01-17",
+    "start_date": "2026-12-30",
+    "days": 32,
+    "source_note": "Verified Transport for NSW summer 2026–27 trackwork notices (26 Dec 2026 – 17 Jan 2027) and 10 Jan 2027 timetable changes."
+  },
+  "alerts": [
+    {
+      "id": "ccn-dec28-30",
+      "start": "2026-12-28",
+      "end": "2026-12-30",
+      "lines": [
+        "CCN"
+      ],
+      "severity": "replacement_bus",
+      "title": "Buses replace trains between Newcastle Interchange and Hornsby",
+      "summary": "Major weekday trackwork closes the Central Coast & Newcastle Line between Newcastle Interchange and Hornsby. Plan extra travel time.",
+      "time_window": "Mon 28 – Wed 30 Dec 2026 (all day)",
+      "alternative": "Rail replacement buses operate between Newcastle Interchange, Gosford, and Hornsby.",
+      "segments": [
+        [
+          "Newcastle Interchange",
+          "Gosford",
+          "Berowra",
+          "Hornsby"
+        ]
+      ],
+      "source_url": "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+    },
+    {
+      "id": "sco-dec28-30",
+      "start": "2026-12-28",
+      "end": "2026-12-30",
+      "lines": [
+        "SCO"
+      ],
+      "severity": "replacement_bus",
+      "title": "Buses replace trains between Dapto, Port Kembla and Sutherland",
+      "summary": "Major weekday trackwork affects the South Coast Line between Dapto, Port Kembla, and Sutherland.",
+      "time_window": "Mon 28 – Wed 30 Dec 2026 (all day)",
+      "alternative": "Rail replacement buses operate between Dapto, Port Kembla, Wollongong, Waterfall, and Sutherland.",
+      "segments": [
+        [
+          "Dapto",
+          "Wollongong",
+          "North Wollongong",
+          "Waterfall",
+          "Sutherland"
+        ],
+        [
+          "Port Kembla",
+          "Wollongong"
+        ]
+      ],
+      "source_url": "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+    },
+    {
+      "id": "city-circle-wknd-jan02",
+      "start": "2027-01-02",
+      "end": "2027-01-03",
+      "lines": [
+        "T2",
+        "T3",
+        "T8"
+      ],
+      "severity": "replacement_bus",
+      "title": "City Circle & Central–Wynyard closed (Weekend)",
+      "summary": "Weekend trackwork closes the City Circle loop and the section between Central and Wynyard.",
+      "time_window": "Sat 2 – Sun 3 Jan 2027",
+      "alternative": "Use light rail, walking, or alternative CBD services between Central, Town Hall, Wynyard, and Circular Quay.",
+      "segments": [
+        [
+          "Central",
+          "Town Hall",
+          "Wynyard",
+          "Circular Quay",
+          "St James",
+          "Museum",
+          "Central"
+        ]
+      ],
+      "source_url": "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+    },
+    {
+      "id": "city-circle-wkday-jan04",
+      "start": "2027-01-04",
+      "end": "2027-01-08",
+      "lines": [
+        "T2",
+        "T3",
+        "T8"
+      ],
+      "severity": "replacement_bus",
+      "title": "No trains to Museum, St James or Circular Quay (Weekdays)",
+      "summary": "Weekday City Circle trackwork prevents trains from stopping at Museum, St James, or Circular Quay. Coincides with peak summer Sydney Harbour Bridge roadwork period (4–17 Jan).",
+      "time_window": "Mon 4 – Fri 8 Jan 2027",
+      "alternative": "Use Town Hall, Wynyard, Central, light rail, or CBD buses for Circular Quay and Hyde Park access.",
+      "segments": [
+        [
+          "Wynyard",
+          "Circular Quay",
+          "St James",
+          "Museum",
+          "Central"
+        ]
+      ],
+      "source_url": "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+    },
+    {
+      "id": "harbour-bridge-wknd-jan09",
+      "start": "2027-01-09",
+      "end": "2027-01-10",
+      "lines": [
+        "T1",
+        "T9"
+      ],
+      "severity": "replacement_bus",
+      "title": "Sydney Harbour Bridge rail closed — Buses replace Gordon to Milsons Point",
+      "summary": "Painting on the Sydney Harbour Bridge closes the rail line between North Sydney and Wynyard from 2am Sat 9 Jan to 2am Mon 18 Jan. On weekends, buses replace trains between Gordon and Milsons Point.",
+      "time_window": "Sat 9 – Sun 10 Jan 2027 (part of 9–17 Jan closure)",
+      "alternative": "Use M1 Metro services between Chatswood, Crows Nest, or Victoria Cross and the City.",
+      "segments": [
+        [
+          "Gordon",
+          "Chatswood",
+          "North Sydney",
+          "Milsons Point",
+          "Wynyard"
+        ]
+      ],
+      "source_url": "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+    },
+    {
+      "id": "city-circle-wknd-jan09",
+      "start": "2027-01-09",
+      "end": "2027-01-10",
+      "lines": [
+        "T2",
+        "T3",
+        "T8"
+      ],
+      "severity": "replacement_bus",
+      "title": "City Circle & Central–Wynyard closed (Final Weekend)",
+      "summary": "Final weekend of City Circle trackwork — trains do not run on the City Circle or between Central and Wynyard.",
+      "time_window": "Sat 9 – Sun 10 Jan 2027",
+      "alternative": "Use M1 Metro, CBD buses, or light rail between Central and Circular Quay / North Sydney.",
+      "segments": [
+        [
+          "Central",
+          "Town Hall",
+          "Wynyard",
+          "Circular Quay",
+          "St James",
+          "Museum",
+          "Central"
+        ]
+      ],
+      "source_url": "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+    },
+    {
+      "id": "metro-extra-wknd-jan09",
+      "start": "2027-01-09",
+      "end": "2027-01-10",
+      "lines": [
+        "M1"
+      ],
+      "severity": "changed_timetable",
+      "title": "Extra M1 Metro services for Harbour Bridge closure",
+      "summary": "Additional Metro services operate between Chatswood, Crows Nest, Victoria Cross, and the City to absorb diverted North Shore rail passengers.",
+      "time_window": "Sat 10am–9pm & Sun 10am–7pm",
+      "alternative": "Best cross-harbour option during the Harbour Bridge rail closure.",
+      "segments": [
+        [
+          "Chatswood",
+          "Crows Nest",
+          "Victoria Cross",
+          "Central"
+        ]
+      ],
+      "source_url": "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+    },
+    {
+      "id": "timetable-update-jan10",
+      "start": "2027-01-10",
+      "end": "2027-01-10",
+      "lines": [
+        "SCO"
+      ],
+      "severity": "timetable_update",
+      "title": "Minor permanent timetable changes take effect",
+      "summary": "Adjustments on the Sydney Trains network support freight service changes. Some weekend South Coast services between Kiama and Bomaderry depart 4–8 minutes earlier.",
+      "time_window": "From Sunday 10 Jan 2027",
+      "alternative": "Check updated departure times in Trip Planner before travelling.",
+      "segments": [
+        [
+          "Bondi Junction",
+          "Central",
+          "Wolli Creek",
+          "Wollongong",
+          "Dapto",
+          "Bomaderry"
+        ]
+      ],
+      "source_url": "https://transportnsw.info/news/2026/january-10-2027-train-timetable-changes"
+    },
+    {
+      "id": "harbour-bridge-wkday-jan11",
+      "start": "2027-01-11",
+      "end": "2027-01-15",
+      "lines": [
+        "T1",
+        "T9"
+      ],
+      "severity": "replacement_bus",
+      "title": "Sydney Harbour Bridge rail closed — Buses North Sydney to Wynyard",
+      "summary": "No trains run between North Sydney and Wynyard while the Harbour Bridge is repainted. Weekday replacement buses operate between North Sydney and Wynyard (also stopping at Victoria Cross).",
+      "time_window": "Mon 11 – Fri 15 Jan 2027 (all day)",
+      "alternative": "Use M1 Metro services between Chatswood, Crows Nest, or Victoria Cross and the City. Expect busy peak roads across the Harbour Bridge.",
+      "segments": [
+        [
+          "North Sydney",
+          "Milsons Point",
+          "Wynyard"
+        ]
+      ],
+      "source_url": "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+    },
+    {
+      "id": "metro-extra-wkday-jan11",
+      "start": "2027-01-11",
+      "end": "2027-01-15",
+      "lines": [
+        "M1"
+      ],
+      "severity": "changed_timetable",
+      "title": "Extra early-morning M1 Metro services",
+      "summary": "Additional Metro services operate between 6am and 7am on weekdays (9–17 Jan period) to support commuters during the Harbour Bridge rail closure.",
+      "time_window": "Mon–Fri, 6am–7am",
+      "alternative": "Recommended cross-harbour route while Harbour Bridge rail tracks are closed.",
+      "segments": [
+        [
+          "Chatswood",
+          "Crows Nest",
+          "Victoria Cross",
+          "Central"
+        ]
+      ],
+      "source_url": "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+    },
+    {
+      "id": "harbour-bridge-wknd-jan16",
+      "start": "2027-01-16",
+      "end": "2027-01-17",
+      "lines": [
+        "T1",
+        "T9"
+      ],
+      "severity": "replacement_bus",
+      "title": "Sydney Harbour Bridge rail closed — Buses replace Gordon to Milsons Point",
+      "summary": "Final weekend of Harbour Bridge painting closure (reopens 2am Mon 18 Jan). Trains do not run between Milsons Point and Wynyard; buses replace trains between Gordon and Milsons Point.",
+      "time_window": "Sat 16 – Sun 17 Jan 2027 (until 2am Mon 18 Jan)",
+      "alternative": "Use M1 Metro services between Chatswood, Crows Nest, or Victoria Cross and the City.",
+      "segments": [
+        [
+          "Gordon",
+          "Chatswood",
+          "North Sydney",
+          "Milsons Point",
+          "Wynyard"
+        ]
+      ],
+      "source_url": "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+    },
+    {
+      "id": "t2-t3-olympic-wknd-jan16",
+      "start": "2027-01-16",
+      "end": "2027-01-17",
+      "lines": [
+        "T2",
+        "T3",
+        "T7"
+      ],
+      "severity": "replacement_bus",
+      "title": "Buses replace trains between Olympic Park and Strathfield",
+      "summary": "Trains run to a changed timetable between Leppington and Olympic Park (T3 via Regents Park) and between Leppington and Bankstown. On Sunday 4am–8am, buses also replace trains between Parramatta and Strathfield.",
+      "time_window": "Sat 16 – Sun 17 Jan 2027 (extra Parramatta–Strathfield Sun 4am–8am)",
+      "alternative": "Use M1 Metro services between Bankstown and the City.",
+      "segments": [
+        [
+          "Olympic Park",
+          "Lidcombe",
+          "Strathfield"
+        ],
+        [
+          "Parramatta",
+          "Granville",
+          "Lidcombe",
+          "Strathfield"
+        ]
+      ],
+      "source_url": "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+    },
+    {
+      "id": "metro-extra-wknd-jan16",
+      "start": "2027-01-16",
+      "end": "2027-01-17",
+      "lines": [
+        "M1"
+      ],
+      "severity": "changed_timetable",
+      "title": "Extra M1 Metro services for Harbour Bridge & T2/T3 closure",
+      "summary": "Additional Metro services run across the weekend to support both North Shore rail diversions and Bankstown/City travel.",
+      "time_window": "Sat 10am–9pm & Sun 10am–7pm",
+      "alternative": "Change at Chatswood, Crows Nest, Victoria Cross, or Bankstown.",
+      "segments": [
+        [
+          "Chatswood",
+          "Crows Nest",
+          "Victoria Cross",
+          "Central",
+          "Sydenham",
+          "Bankstown"
+        ]
+      ],
+      "source_url": "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+name: Update Sydney Trackwork Data
+
+on:
+  schedule:
+    # 17:00 UTC = 04:00 AEDT (Sydney summer) / 03:00 AEST
+    - cron: '0 17 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r scripts/requirements.txt
+      - env:
+          TFNSW_API_KEY: ${{ secrets.TFNSW_API_KEY }}
+        run: python3 scripts/update_trackwork.py
+      - name: Commit updated data
+        run: |
+          git config user.name "trackwork-bot"
+          git config user.email "bot@edwardwebb.org"
+          git add data/trackwork.json
+          git diff --cached --quiet || git commit -m "chore: daily trackwork update"
+          git push

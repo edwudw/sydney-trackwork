@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sydney Trackwork Map — trackwork.edwardwebb.org</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    #map { width: 100%; height: 100%; min-height: 400px; z-index: 1; }
+    .leaflet-container { background: #e8ecef; font-family: 'Inter', sans-serif; }
+    .dark .leaflet-container { background: #1e242b; }
+
+    /* Animated dashed highlight for bus-replacement corridors */
+    @keyframes dashMove {
+      to { stroke-dashoffset: -28; }
+    }
+    .trackwork-pulse {
+      animation: dashMove 1.15s linear infinite;
+    }
+
+    /* Hide scrollbar cleanly on horizontal date strip */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Custom subtle vertical scrollbar */
+    .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.45); border-radius: 9999px; }
+    .thin-scroll::-webkit-scrollbar-thumb:hover { background: rgba(100,116,139,0.65); }
+
+    /* Station tooltip styling */
+    .station-label {
+      background: rgba(255,255,255,0.92);
+      border: 1px solid rgba(15,23,42,0.14);
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #0f172a;
+      box-shadow: 0 2px 6px rgba(15,23,42,0.12);
+    }
+    .dark .station-label {
+      background: rgba(15,23,42,0.92);
+      border-color: rgba(148,163,184,0.28);
+      color: #f8fafc;
+    }
+    .leaflet-tooltip.station-label::before { display: none; }
+
+    /* Bus alert map badge */
+    .bus-badge-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 9999px;
+      background: #dc2626;
+      color: #fff;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 10px rgba(220,38,38,0.45);
+      font-weight: 800;
+      font-size: 11px;
+    }
+    .info-badge-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #d97706;
+      color: #fff;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 8px rgba(217,119,6,0.4);
+      font-weight: 800;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex flex-col min-h-screen lg:h-screen lg:overflow-hidden">
+
+  <!-- Top Navigation Header -->
+  <header class="shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 py-2.5 z-20">
+    <div class="flex items-center justify-between gap-2 max-w-[1600px] mx-auto">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-full bg-[#F99D1C] text-white font-extrabold text-lg flex items-center justify-center shrink-0 shadow-sm">T</div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">Sydney Trackwork Map</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+              trackwork.edwardwebb.org
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate" id="dataUpdatedSubtitle">
+            Updated 30 Dec 2026 · Next 32 days · Sydney Trains, Metro &amp; Intercity
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="fitNetworkBtn" title="Fit full Sydney network" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+          <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">Fit Map</span>
+        </button>
+
+        <button id="importJsonBtn" title="Load a trackwork.json file" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Load JSON</span>
+        </button>
+        <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+
+        <button id="openInfoBtn" title="Daily update setup & data sources" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 transition">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">Daily Updates</span>
+        </button>
+
+        <button id="themeToggleBtn" title="Toggle light/dark map & theme" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+          <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace: Map + Right Disruptions Panel -->
+  <main class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+
+    <!-- Map Viewport -->
+    <section class="relative w-full lg:flex-1 h-[420px] sm:h-[480px] lg:h-full shrink-0">
+      <div id="map"></div>
+
+      <!-- Floating Active Date Banner on Map -->
+      <div class="absolute top-3 left-3 right-3 sm:right-auto z-[400] pointer-events-none">
+        <div class="pointer-events-auto inline-flex flex-wrap items-center gap-2 bg-white/95 dark:bg-slate-900/95 backdrop-blur rounded-xl px-3.5 py-2 shadow-md border border-slate-200/80 dark:border-slate-700/80">
+          <div>
+            <div id="mapDateHeading" class="text-sm font-bold leading-tight">Wednesday, 30 December 2026</div>
+            <div id="mapDateSub" class="text-[11px] text-slate-500 dark:text-slate-400">2 active trackwork alerts</div>
+          </div>
+          <span id="mapSeverityPill" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-700 dark:bg-red-950/70 dark:text-red-300 border border-red-200 dark:border-red-800/60">
+            Buses Replace Trains
+          </span>
+        </div>
+      </div>
+
+      <!-- Floating Map Legend -->
+      <div class="hidden sm:block absolute bottom-3 left-3 z-[400] bg-white/92 dark:bg-slate-900/92 backdrop-blur rounded-xl px-3 py-2.5 shadow-md border border-slate-200/80 dark:border-slate-700/80 text-[11px]">
+        <div class="font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Trackwork Overlay</div>
+        <div class="flex flex-col gap-1.5 text-slate-600 dark:text-slate-300">
+          <div class="flex items-center gap-2">
+            <span class="w-5 h-1.5 rounded-full bg-red-600 inline-block"></span>
+            <span>Buses replace trains / closed</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-5 h-1.5 rounded-full bg-amber-500 inline-block"></span>
+            <span>Changed timetable / extra services</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-5 h-1.5 rounded-full bg-indigo-500 inline-block"></span>
+            <span>Minor timetable update</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-5 h-0.5 border-t-2 border-dashed border-slate-500 inline-block"></span>
+            <span>Intercity line (CCN / SCO / BMT)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Zoom to CBD / Network button -->
+      <div class="absolute bottom-3 right-3 z-[400] flex flex-col gap-1.5">
+        <button id="zoomCbdBtn" class="px-2.5 py-1.5 rounded-lg bg-white/95 dark:bg-slate-900/95 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition">
+          Zoom CBD
+        </button>
+        <button id="zoomMetroBtn" class="px-2.5 py-1.5 rounded-lg bg-white/95 dark:bg-slate-900/95 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition">
+          Greater Sydney
+        </button>
+      </div>
+    </section>
+
+    <!-- Right Disruptions Inspector Panel -->
+    <aside class="w-full lg:w-[390px] xl:w-[420px] shrink-0 bg-white dark:bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 flex flex-col min-h-0 flex-1 lg:flex-none">
+
+      <!-- Filters Header -->
+      <div class="shrink-0 p-3.5 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold">Planned Disruptions</h2>
+          <select id="severityFilter" aria-label="Filter by impact type" class="text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="all">All impact types</option>
+            <option value="replacement_bus">Buses replace trains</option>
+            <option value="changed_timetable">Changed / extra services</option>
+            <option value="timetable_update">Timetable updates</option>
+          </select>
+        </div>
+
+        <!-- Line Filter Chips -->
+        <div id="lineFilterBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+      </div>
+
+      <!-- Alert Cards Scroll Area -->
+      <div id="alertsList" class="flex-1 overflow-y-auto thin-scroll p-3.5 space-y-3"></div>
+
+      <!-- Official Source Footer inside Sidebar -->
+      <div class="shrink-0 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900/80 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+        <span>Source: Transport for NSW</span>
+        <a href="https://transportnsw.info/alerts" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline font-medium inline-flex items-center gap-1">
+          Live alerts <i data-lucide="external-link" class="w-3 h-3"></i>
+        </a>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Bottom 32-Day Interactive Timeline Scrubber -->
+  <footer class="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-3 sm:px-5 py-2.5 z-20">
+    <div class="max-w-[1600px] mx-auto flex items-center gap-2 sm:gap-3">
+      <!-- Playback Controls -->
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="prevDayBtn" title="Previous day (←)" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        </button>
+        <button id="playPauseBtn" title="Auto-step through month (Space)" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 text-xs font-semibold transition">
+          <i data-lucide="play" class="w-3.5 h-3.5" id="playIcon"></i>
+          <i data-lucide="pause" class="w-3.5 h-3.5 hidden" id="pauseIcon"></i>
+          <span class="hidden sm:inline" id="playLabel">Play</span>
+        </button>
+        <button id="nextDayBtn" title="Next day (→)" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+        <button id="todayBtn" title="Jump to today (30 Dec)" class="hidden sm:inline-flex px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 transition">
+          Today
+        </button>
+      </div>
+
+      <!-- Scrollable 32-day Date Strip -->
+      <div id="dateStrip" class="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 scroll-smooth"></div>
+    </div>
+  </footer>
+
+  <!-- Daily Update & Deployment Info Modal -->
+  <div id="infoModal" class="fixed inset-0 z-[1000] hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 max-w-lg w-full max-h-[85vh] overflow-y-auto thin-scroll p-5 sm:p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold">Daily Data Updates &amp; Hosting</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Configured for <strong>trackwork.edwardwebb.org</strong></p>
+        </div>
+        <button id="closeInfoBtn" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-2.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+        <p>
+          Transport for NSW publishes planned trackwork notices in detail up to <strong>two weeks in advance</strong>.
+          In this build, verified notices cover <strong>30 Dec 2026 – 17 Jan 2027</strong> (including the City Circle works and Sydney Harbour Bridge painting closure).
+          Dates from <strong>18 Jan – 30 Jan 2027</strong> are intentionally shown as pending until TfNSW publishes them—no disruptions are invented.
+        </p>
+
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-3.5 space-y-2">
+          <div class="font-semibold text-slate-800 dark:text-slate-100">How the daily refresh works</div>
+          <ol class="list-decimal list-inside space-y-1">
+            <li>Register a free API key at <span class="font-mono text-[11px]">opendata.transport.nsw.gov.au</span> and enable <em>Public Transport - Realtime - Alerts - v2</em>.</li>
+            <li>Run <span class="font-mono text-[11px]">scripts/update_trackwork.py</span> daily via the included systemd timer (04:00 AEDT/AEST), cron job, or GitHub Actions workflow.</li>
+            <li>The script filters <span class="font-mono text-[11px]">Cause: MAINTENANCE</span> alerts from <span class="font-mono text-[11px]">sydneytrains</span>, <span class="font-mono text-[11px]">nswtrains</span>, and <span class="font-mono text-[11px]">metro</span> feeds and writes <span class="font-mono text-[11px]">data/trackwork.json</span>.</li>
+            <li>When hosted at <span class="font-mono text-[11px]">trackwork.edwardwebb.org</span>, this page automatically fetches <span class="font-mono text-[11px]">./data/trackwork.json</span> on load.</li>
+          </ol>
+        </div>
+
+        <div class="rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 p-3 text-blue-800 dark:text-blue-200">
+          <strong>Tip:</strong> You can also click <strong>Load JSON</strong> in the header to test any newly generated <span class="font-mono text-[11px]">trackwork.json</span> file directly inside this interface.
+        </div>
+
+        <div class="flex flex-wrap gap-2 pt-1">
+          <a href="https://transportnsw.info/sydney-trains-network-map" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline font-medium">Official Network Map (PDF)</a>
+          <span class="text-slate-300 dark:text-slate-600">·</span>
+          <a href="https://www.transport.nsw.gov.au/future-trackwork-calendar" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline font-medium">Future Trackwork Calendar</a>
+          <span class="text-slate-300 dark:text-slate-600">·</span>
+          <a href="https://transportnsw.info/weekend-trackwork-map" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline font-medium">Weekend Trackwork Map</a>
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button id="closeInfoBtnBottom" class="px-4 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold hover:opacity-90 transition">
+          Got it
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[1100] hidden px-4 py-2 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-medium shadow-lg"></div>
+
+  <script>
+    // =========================================================================
+    // 1. VERIFIED SYDNEY TRAINS, M1 METRO & INTERCITY COORDINATES (Wikipedia)
+    // =========================================================================
+    const STATIONS = {
+      "Central": [-33.8849, 151.2052],
+      "Town Hall": [-33.87361, 151.20472],
+      "Wynyard": [-33.86583, 151.20556],
+      "Circular Quay": [-33.86139, 151.21111],
+      "St James": [-33.87028, 151.21194],
+      "Museum": [-33.87611, 151.20972],
+      "Redfern": [-33.89194, 151.19861],
+      "Bondi Junction": [-33.89111, 151.24722],
+      "Milsons Point": [-33.84611, 151.21167],
+      "North Sydney": [-33.84111, 151.20722],
+      "Victoria Cross": [-33.83724, 151.20753],
+      "Crows Nest": [-33.82541, 151.19897],
+      "Chatswood": [-33.79722, 151.18083],
+      "Gordon": [-33.75611, 151.15444],
+      "Hornsby": [-33.70306, 151.09861],
+      "Berowra": [-33.62361, 151.15306],
+      "Gosford": [-33.42361, 151.34167],
+      "Newcastle Interchange": [-32.92444, 151.75972],
+      "Ashfield": [-33.8875, 151.12556],
+      "Strathfield": [-33.87167, 151.09444],
+      "North Strathfield": [-33.85889, 151.08806],
+      "Epping": [-33.77306, 151.08222],
+      "Tallawong": [-33.69167, 150.90556],
+      "Lidcombe": [-33.86389, 151.04528],
+      "Olympic Park": [-33.84667, 151.06944],
+      "Granville": [-33.83333, 151.0125],
+      "Parramatta": [-33.81778, 151.00556],
+      "Blacktown": [-33.76833, 150.90722],
+      "Schofields": [-33.70472, 150.87389],
+      "Richmond": [-33.59917, 150.75306],
+      "Penrith": [-33.75028, 150.69639],
+      "Emu Plains": [-33.74556, 150.67222],
+      "Katoomba": [-33.71194, 150.31139],
+      "Regents Park": [-33.88306, 151.02417],
+      "Bankstown": [-33.91778, 151.03472],
+      "Sydenham": [-33.91444, 151.16667],
+      "Wolli Creek": [-33.92833, 151.15389],
+      "Hurstville": [-33.96722, 151.1025],
+      "Sutherland": [-34.03167, 151.05722],
+      "Cronulla": [-34.05556, 151.15139],
+      "Waterfall": [-34.13444, 150.99444],
+      "North Wollongong": [-34.41222, 150.89111],
+      "Wollongong": [-34.42722, 150.8875],
+      "Port Kembla": [-34.4773, 150.9014],
+      "Dapto": [-34.4929, 150.7918],
+      "Bomaderry": [-34.85389, 150.60972],
+      "Cabramatta": [-33.895, 150.93889],
+      "Liverpool": [-33.925, 150.92722],
+      "Glenfield": [-33.97222, 150.89306],
+      "Leppington": [-33.95444, 150.80806],
+      "Revesby": [-33.9525, 151.01472],
+      "Campbelltown": [-34.06361, 150.81444],
+      "Macarthur": [-34.07194, 150.79694]
+    };
+
+    const LINES = {
+      T1: { name: "T1 North Shore & Western", short: "T1", color: "#F99D1C", intercity: false, paths: [
+        ["Berowra","Hornsby","Gordon","Chatswood","North Sydney","Milsons Point","Wynyard","Town Hall","Central","Redfern","Strathfield","Lidcombe","Granville","Parramatta","Blacktown","Penrith","Emu Plains"],
+        ["Blacktown","Schofields","Richmond"]
+      ]},
+      T2: { name: "T2 Leppington & Inner West", short: "T2", color: "#0098CD", intercity: false, paths: [
+        ["Circular Quay","St James","Museum","Central","Redfern","Ashfield","Strathfield","Lidcombe","Granville","Parramatta"],
+        ["Granville","Cabramatta","Liverpool","Glenfield","Leppington"]
+      ]},
+      T3: { name: "T3 Liverpool & Inner West", short: "T3", color: "#F37021", intercity: false, paths: [
+        ["Circular Quay","Wynyard","Town Hall","Central","Redfern","Ashfield","Strathfield","Lidcombe","Regents Park","Cabramatta","Liverpool"]
+      ]},
+      T4: { name: "T4 Eastern Suburbs & Illawarra", short: "T4", color: "#005AA3", intercity: false, paths: [
+        ["Bondi Junction","Central","Redfern","Sydenham","Wolli Creek","Hurstville","Sutherland","Waterfall"],
+        ["Sutherland","Cronulla"]
+      ]},
+      T5: { name: "T5 Cumberland", short: "T5", color: "#C4258F", intercity: false, paths: [
+        ["Schofields","Blacktown","Parramatta","Granville","Cabramatta","Liverpool","Glenfield","Leppington"]
+      ]},
+      T6: { name: "T6 Lidcombe & Bankstown", short: "T6", color: "#74226C", intercity: false, paths: [
+        ["Lidcombe","Regents Park","Bankstown"]
+      ]},
+      T7: { name: "T7 Olympic Park", short: "T7", color: "#6F818E", intercity: false, paths: [
+        ["Lidcombe","Olympic Park","Strathfield"]
+      ]},
+      T8: { name: "T8 Airport & South", short: "T8", color: "#00954C", intercity: false, paths: [
+        ["Circular Quay","St James","Museum","Central","Redfern","Sydenham","Wolli Creek","Revesby","Glenfield","Campbelltown","Macarthur"],
+        ["Central","Wolli Creek"]
+      ]},
+      T9: { name: "T9 Northern", short: "T9", color: "#D11F2F", intercity: false, paths: [
+        ["Hornsby","Epping","North Strathfield","Strathfield","Redfern","Central","Town Hall","Wynyard","Milsons Point","North Sydney","Chatswood","Gordon"]
+      ]},
+      M1: { name: "M1 Metro North West & Bankstown", short: "M1", color: "#168388", intercity: false, paths: [
+        ["Tallawong","Epping","Chatswood","Crows Nest","Victoria Cross","Central","Sydenham","Bankstown"]
+      ]},
+      CCN: { name: "Central Coast & Newcastle", short: "CCN", color: "#D11F2F", intercity: true, paths: [
+        ["Newcastle Interchange","Gosford","Berowra","Hornsby","Epping","Strathfield","Central"]
+      ]},
+      SCO: { name: "South Coast Line", short: "SCO", color: "#005AA3", intercity: true, paths: [
+        ["Bondi Junction","Central","Wolli Creek","Hurstville","Sutherland","Waterfall","North Wollongong","Wollongong","Dapto","Bomaderry"],
+        ["Wollongong","Port Kembla"]
+      ]},
+      BMT: { name: "Blue Mountains Line", short: "BMT", color: "#F99D1C", intercity: true, paths: [
+        ["Central","Strathfield","Parramatta","Blacktown","Penrith","Emu Plains","Katoomba"]
+      ]}
+    };
+
+    const LINE_ORDER = ["T1","T2","T3","T4","T5","T6","T7","T8","T9","M1","CCN","SCO","BMT"];
+
+    // =========================================================================
+    // 2. VERIFIED FALLBACK TRACKWORK DATASET (30 Dec 2026 – 30 Jan 2027)
+    //    Grounded in Transport for NSW Summer 2026-27 notices & news releases
+    // =========================================================================
+    const DEFAULT_DATASET = {
+      meta: {
+        site: "trackwork.edwardwebb.org",
+        updated_at: "2026-12-30T14:00:00+11:00",
+        published_through: "2027-01-17",
+        start_date: "2026-12-30",
+        days: 32,
+        source_note: "Verified Transport for NSW summer 2026–27 trackwork notices (26 Dec 2026 – 17 Jan 2027) and 10 Jan 2027 timetable changes."
+      },
+      alerts: [
+        {
+          id: "ccn-dec28-30",
+          start: "2026-12-28",
+          end: "2026-12-30",
+          lines: ["CCN"],
+          severity: "replacement_bus",
+          title: "Buses replace trains between Newcastle Interchange and Hornsby",
+          summary: "Major weekday trackwork closes the Central Coast & Newcastle Line between Newcastle Interchange and Hornsby. Plan extra travel time.",
+          time_window: "Mon 28 – Wed 30 Dec 2026 (all day)",
+          alternative: "Rail replacement buses operate between Newcastle Interchange, Gosford, and Hornsby.",
+          segments: [["Newcastle Interchange","Gosford","Berowra","Hornsby"]],
+          source_url: "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+        },
+        {
+          id: "sco-dec28-30",
+          start: "2026-12-28",
+          end: "2026-12-30",
+          lines: ["SCO"],
+          severity: "replacement_bus",
+          title: "Buses replace trains between Dapto, Port Kembla and Sutherland",
+          summary: "Major weekday trackwork affects the South Coast Line between Dapto, Port Kembla, and Sutherland.",
+          time_window: "Mon 28 – Wed 30 Dec 2026 (all day)",
+          alternative: "Rail replacement buses operate between Dapto, Port Kembla, Wollongong, Waterfall, and Sutherland.",
+          segments: [["Dapto","Wollongong","North Wollongong","Waterfall","Sutherland"],["Port Kembla","Wollongong"]],
+          source_url: "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+        },
+        {
+          id: "city-circle-wknd-jan02",
+          start: "2027-01-02",
+          end: "2027-01-03",
+          lines: ["T2","T3","T8"],
+          severity: "replacement_bus",
+          title: "City Circle & Central–Wynyard closed (Weekend)",
+          summary: "Weekend trackwork closes the City Circle loop and the section between Central and Wynyard.",
+          time_window: "Sat 2 – Sun 3 Jan 2027",
+          alternative: "Use light rail, walking, or alternative CBD services between Central, Town Hall, Wynyard, and Circular Quay.",
+          segments: [["Central","Town Hall","Wynyard","Circular Quay","St James","Museum","Central"]],
+          source_url: "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+        },
+        {
+          id: "city-circle-wkday-jan04",
+          start: "2027-01-04",
+          end: "2027-01-08",
+          lines: ["T2","T3","T8"],
+          severity: "replacement_bus",
+          title: "No trains to Museum, St James or Circular Quay (Weekdays)",
+          summary: "Weekday City Circle trackwork prevents trains from stopping at Museum, St James, or Circular Quay. Coincides with peak summer Sydney Harbour Bridge roadwork period (4–17 Jan).",
+          time_window: "Mon 4 – Fri 8 Jan 2027",
+          alternative: "Use Town Hall, Wynyard, Central, light rail, or CBD buses for Circular Quay and Hyde Park access.",
+          segments: [["Wynyard","Circular Quay","St James","Museum","Central"]],
+          source_url: "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+        },
+        {
+          id: "harbour-bridge-wknd-jan09",
+          start: "2027-01-09",
+          end: "2027-01-10",
+          lines: ["T1","T9"],
+          severity: "replacement_bus",
+          title: "Sydney Harbour Bridge rail closed — Buses replace Gordon to Milsons Point",
+          summary: "Painting on the Sydney Harbour Bridge closes the rail line between North Sydney and Wynyard from 2am Sat 9 Jan to 2am Mon 18 Jan. On weekends, buses replace trains between Gordon and Milsons Point.",
+          time_window: "Sat 9 – Sun 10 Jan 2027 (part of 9–17 Jan closure)",
+          alternative: "Use M1 Metro services between Chatswood, Crows Nest, or Victoria Cross and the City.",
+          segments: [["Gordon","Chatswood","North Sydney","Milsons Point","Wynyard"]],
+          source_url: "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+        },
+        {
+          id: "city-circle-wknd-jan09",
+          start: "2027-01-09",
+          end: "2027-01-10",
+          lines: ["T2","T3","T8"],
+          severity: "replacement_bus",
+          title: "City Circle & Central–Wynyard closed (Final Weekend)",
+          summary: "Final weekend of City Circle trackwork — trains do not run on the City Circle or between Central and Wynyard.",
+          time_window: "Sat 9 – Sun 10 Jan 2027",
+          alternative: "Use M1 Metro, CBD buses, or light rail between Central and Circular Quay / North Sydney.",
+          segments: [["Central","Town Hall","Wynyard","Circular Quay","St James","Museum","Central"]],
+          source_url: "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+        },
+        {
+          id: "metro-extra-wknd-jan09",
+          start: "2027-01-09",
+          end: "2027-01-10",
+          lines: ["M1"],
+          severity: "changed_timetable",
+          title: "Extra M1 Metro services for Harbour Bridge closure",
+          summary: "Additional Metro services operate between Chatswood, Crows Nest, Victoria Cross, and the City to absorb diverted North Shore rail passengers.",
+          time_window: "Sat 10am–9pm & Sun 10am–7pm",
+          alternative: "Best cross-harbour option during the Harbour Bridge rail closure.",
+          segments: [["Chatswood","Crows Nest","Victoria Cross","Central"]],
+          source_url: "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+        },
+        {
+          id: "timetable-update-jan10",
+          start: "2027-01-10",
+          end: "2027-01-10",
+          lines: ["SCO"],
+          severity: "timetable_update",
+          title: "Minor permanent timetable changes take effect",
+          summary: "Adjustments on the Sydney Trains network support freight service changes. Some weekend South Coast services between Kiama and Bomaderry depart 4–8 minutes earlier.",
+          time_window: "From Sunday 10 Jan 2027",
+          alternative: "Check updated departure times in Trip Planner before travelling.",
+          segments: [["Bondi Junction","Central","Wolli Creek","Wollongong","Dapto","Bomaderry"]],
+          source_url: "https://transportnsw.info/news/2026/january-10-2027-train-timetable-changes"
+        },
+        {
+          id: "harbour-bridge-wkday-jan11",
+          start: "2027-01-11",
+          end: "2027-01-15",
+          lines: ["T1","T9"],
+          severity: "replacement_bus",
+          title: "Sydney Harbour Bridge rail closed — Buses North Sydney to Wynyard",
+          summary: "No trains run between North Sydney and Wynyard while the Harbour Bridge is repainted. Weekday replacement buses operate between North Sydney and Wynyard (also stopping at Victoria Cross).",
+          time_window: "Mon 11 – Fri 15 Jan 2027 (all day)",
+          alternative: "Use M1 Metro services between Chatswood, Crows Nest, or Victoria Cross and the City. Expect busy peak roads across the Harbour Bridge.",
+          segments: [["North Sydney","Milsons Point","Wynyard"]],
+          source_url: "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+        },
+        {
+          id: "metro-extra-wkday-jan11",
+          start: "2027-01-11",
+          end: "2027-01-15",
+          lines: ["M1"],
+          severity: "changed_timetable",
+          title: "Extra early-morning M1 Metro services",
+          summary: "Additional Metro services operate between 6am and 7am on weekdays (9–17 Jan period) to support commuters during the Harbour Bridge rail closure.",
+          time_window: "Mon–Fri, 6am–7am",
+          alternative: "Recommended cross-harbour route while Harbour Bridge rail tracks are closed.",
+          segments: [["Chatswood","Crows Nest","Victoria Cross","Central"]],
+          source_url: "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+        },
+        {
+          id: "harbour-bridge-wknd-jan16",
+          start: "2027-01-16",
+          end: "2027-01-17",
+          lines: ["T1","T9"],
+          severity: "replacement_bus",
+          title: "Sydney Harbour Bridge rail closed — Buses replace Gordon to Milsons Point",
+          summary: "Final weekend of Harbour Bridge painting closure (reopens 2am Mon 18 Jan). Trains do not run between Milsons Point and Wynyard; buses replace trains between Gordon and Milsons Point.",
+          time_window: "Sat 16 – Sun 17 Jan 2027 (until 2am Mon 18 Jan)",
+          alternative: "Use M1 Metro services between Chatswood, Crows Nest, or Victoria Cross and the City.",
+          segments: [["Gordon","Chatswood","North Sydney","Milsons Point","Wynyard"]],
+          source_url: "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+        },
+        {
+          id: "t2-t3-olympic-wknd-jan16",
+          start: "2027-01-16",
+          end: "2027-01-17",
+          lines: ["T2","T3","T7"],
+          severity: "replacement_bus",
+          title: "Buses replace trains between Olympic Park and Strathfield",
+          summary: "Trains run to a changed timetable between Leppington and Olympic Park (T3 via Regents Park) and between Leppington and Bankstown. On Sunday 4am–8am, buses also replace trains between Parramatta and Strathfield.",
+          time_window: "Sat 16 – Sun 17 Jan 2027 (extra Parramatta–Strathfield Sun 4am–8am)",
+          alternative: "Use M1 Metro services between Bankstown and the City.",
+          segments: [["Olympic Park","Lidcombe","Strathfield"],["Parramatta","Granville","Lidcombe","Strathfield"]],
+          source_url: "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+        },
+        {
+          id: "metro-extra-wknd-jan16",
+          start: "2027-01-16",
+          end: "2027-01-17",
+          lines: ["M1"],
+          severity: "changed_timetable",
+          title: "Extra M1 Metro services for Harbour Bridge & T2/T3 closure",
+          summary: "Additional Metro services run across the weekend to support both North Shore rail diversions and Bankstown/City travel.",
+          time_window: "Sat 10am–9pm & Sun 10am–7pm",
+          alternative: "Change at Chatswood, Crows Nest, Victoria Cross, or Bankstown.",
+          segments: [["Chatswood","Crows Nest","Victoria Cross","Central","Sydenham","Bankstown"]],
+          source_url: "https://transportnsw.info/news/2026/plan-ahead-for-major-road-rail-work-across-sydney-this-summer"
+        }
+      ]
+    };
+
+    // =========================================================================
+    // 3. STATE MANAGEMENT
+    // =========================================================================
+    let dataset = DEFAULT_DATASET;
+    let dates = [];
+    let selectedDate = "2026-12-30";
+    let selectedLine = "ALL";
+    let selectedSeverity = "all";
+    let focusedAlertId = null;
+    let isPlaying = false;
+    let playTimer = null;
+    let isDark = false;
+
+    // Leaflet layers
+    let map, baseLayer, refLayer;
+    let networkLayerGroup, disruptionLayerGroup, stationLayerGroup;
+
+    // =========================================================================
+    // 4. DATE UTILITIES
+    // =========================================================================
+    function buildDateRange(startStr, count) {
+      const out = [];
+      const [y, m, d] = startStr.split('-').map(Number);
+      for (let i = 0; i < count; i++) {
+        const dt = new Date(Date.UTC(y, m - 1, d + i));
+        const iso = dt.toISOString().slice(0, 10);
+        out.push(iso);
+      }
+      return out;
+    }
+
+    function parseIso(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(Date.UTC(y, m - 1, d));
+    }
+
+    function fmtLongDate(iso) {
+      return parseIso(iso).toLocaleDateString('en-AU', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
+      });
+    }
+
+    function fmtShortDay(iso) {
+      return parseIso(iso).toLocaleDateString('en-AU', { weekday: 'short', timeZone: 'UTC' });
+    }
+
+    function fmtDayNum(iso) {
+      return parseIso(iso).getUTCDate();
+    }
+
+    function fmtMonthShort(iso) {
+      return parseIso(iso).toLocaleDateString('en-AU', { month: 'short', timeZone: 'UTC' }).toUpperCase();
+    }
+
+    function isWeekend(iso) {
+      const wd = parseIso(iso).getUTCDay();
+      return wd === 0 || wd === 6;
+    }
+
+    function isPublishedDate(iso) {
+      if (!dataset.meta || !dataset.meta.published_through) return true;
+      return iso <= dataset.meta.published_through;
+    }
+
+    function alertsForDate(iso) {
+      return (dataset.alerts || []).filter(a => iso >= a.start && iso <= a.end);
+    }
+
+    function filteredAlertsForDate(iso) {
+      return alertsForDate(iso).filter(a => {
+        if (selectedLine !== "ALL" && !(a.lines || []).includes(selectedLine)) return false;
+        if (selectedSeverity !== "all" && a.severity !== selectedSeverity) return false;
+        return true;
+      });
+    }
+
+    function severityOfDay(iso) {
+      if (!isPublishedDate(iso)) return "pending";
+      const list = alertsForDate(iso);
+      if (list.some(a => a.severity === "replacement_bus")) return "replacement_bus";
+      if (list.some(a => a.severity === "changed_timetable")) return "changed_timetable";
+      if (list.some(a => a.severity === "timetable_update")) return "timetable_update";
+      return "clear";
+    }
+
+    function severityMeta(sev) {
+      switch (sev) {
+        case "replacement_bus":
+          return { label: "Buses Replace Trains", short: "Bus", color: "#dc2626", bg: "bg-red-100 dark:bg-red-950/70", text: "text-red-700 dark:text-red-300", border: "border-red-200 dark:border-red-800/60" };
+        case "changed_timetable":
+          return { label: "Changed / Extra Services", short: "Info", color: "#d97706", bg: "bg-amber-100 dark:bg-amber-950/70", text: "text-amber-700 dark:text-amber-300", border: "border-amber-200 dark:border-amber-800/60" };
+        case "timetable_update":
+          return { label: "Timetable Update", short: "TT", color: "#4f46e5", bg: "bg-indigo-100 dark:bg-indigo-950/70", text: "text-indigo-700 dark:text-indigo-300", border: "border-indigo-200 dark:border-indigo-800/60" };
+        case "pending":
+          return { label: "Schedule Pending", short: "—", color: "#94a3b8", bg: "bg-slate-100 dark:bg-slate-800", text: "text-slate-600 dark:text-slate-300", border: "border-slate-200 dark:border-slate-700" };
+        default:
+          return { label: "No Planned Major Work", short: "OK", color: "#16a34a", bg: "bg-emerald-100 dark:bg-emerald-950/70", text: "text-emerald-700 dark:text-emerald-300", border: "border-emerald-200 dark:border-emerald-800/60" };
+      }
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => t.classList.add("hidden"), 2800);
+    }
+
+    // =========================================================================
+    // 5. MAP INITIALIZATION (ArcGIS Keyless Tiles)
+    // =========================================================================
+    function initMap() {
+      map = L.map("map", {
+        center: [-33.868, 151.11],
+        zoom: 11,
+        zoomControl: true,
+        attributionControl: true
+      });
+
+      setBasemapTiles(isDark);
+
+      networkLayerGroup = L.layerGroup().addTo(map);
+      disruptionLayerGroup = L.layerGroup().addTo(map);
+      stationLayerGroup = L.layerGroup().addTo(map);
+
+      renderBaseNetwork();
+      renderStations();
+    }
+
+    function setBasemapTiles(dark) {
+      if (baseLayer) map.removeLayer(baseLayer);
+      if (refLayer) map.removeLayer(refLayer);
+
+      const baseUrl = dark
+        ? "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+        : "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}";
+      const refUrl = dark
+        ? "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
+        : "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}";
+
+      baseLayer = L.tileLayer(baseUrl, {
+        maxZoom: 16,
+        attribution: "Tiles &copy; Esri"
+      }).addTo(map);
+      refLayer = L.tileLayer(refUrl, {
+        maxZoom: 16,
+        opacity: dark ? 0.65 : 0.85
+      }).addTo(map);
+    }
+
+    function renderBaseNetwork() {
+      networkLayerGroup.clearLayers();
+      const dayAlerts = filteredAlertsForDate(selectedDate);
+      const affectedLines = new Set();
+      dayAlerts.forEach(a => (a.lines || []).forEach(l => affectedLines.add(l)));
+
+      LINE_ORDER.forEach(code => {
+        const line = LINES[code];
+        const isSelected = selectedLine === "ALL" || selectedLine === code;
+        const opacity = selectedLine === "ALL"
+          ? (line.intercity ? 0.42 : 0.65)
+          : (isSelected ? 0.92 : 0.14);
+        const weight = isSelected && selectedLine === code ? 5 : (line.intercity ? 2.5 : 3.5);
+
+        line.paths.forEach(path => {
+          const coords = path.map(s => STATIONS[s]).filter(Boolean);
+          if (coords.length < 2) return;
+          const poly = L.polyline(coords, {
+            color: line.color,
+            weight,
+            opacity,
+            dashArray: line.intercity ? "6,6" : null,
+            lineCap: "round",
+            lineJoin: "round"
+          });
+          poly.bindTooltip(`<strong>${line.name}</strong>`, { sticky: true, className: "station-label" });
+          poly.addTo(networkLayerGroup);
+        });
+      });
+    }
+
+    function renderStations() {
+      stationLayerGroup.clearLayers();
+      const majorHubs = new Set([
+        "Central","Town Hall","Wynyard","Circular Quay","St James","Museum",
+        "Bondi Junction","North Sydney","Milsons Point","Chatswood","Gordon","Hornsby","Berowra",
+        "Strathfield","Epping","Tallawong","Lidcombe","Olympic Park","Parramatta","Blacktown",
+        "Penrith","Richmond","Sydenham","Wolli Creek","Bankstown","Hurstville","Sutherland",
+        "Waterfall","Cronulla","Liverpool","Cabramatta","Glenfield","Leppington","Campbelltown","Macarthur",
+        "Gosford","Newcastle Interchange","Wollongong","Dapto","Port Kembla","Bomaderry","Katoomba"
+      ]);
+
+      Object.entries(STATIONS).forEach(([name, latlng]) => {
+        const isMajor = majorHubs.has(name);
+        const marker = L.circleMarker(latlng, {
+          radius: isMajor ? 4.2 : 3,
+          fillColor: isDark ? "#0f172a" : "#ffffff",
+          color: isDark ? "#cbd5e1" : "#334155",
+          weight: isMajor ? 1.8 : 1.2,
+          fillOpacity: 1
+        });
+        marker.bindTooltip(name, { direction: "top", offset: [0, -5], className: "station-label" });
+        marker.addTo(stationLayerGroup);
+      });
+    }
+
+    function renderDisruptionOverlays() {
+      disruptionLayerGroup.clearLayers();
+      const list = filteredAlertsForDate(selectedDate);
+
+      list.forEach(alert => {
+        const meta = severityMeta(alert.severity);
+        const isFocused = focusedAlertId === alert.id;
+
+        (alert.segments || []).forEach((seg, segIdx) => {
+          const coords = seg.map(s => STATIONS[s]).filter(Boolean);
+          if (coords.length < 2) return;
+
+          // Glow halo underneath
+          L.polyline(coords, {
+            color: meta.color,
+            weight: isFocused ? 14 : 10,
+            opacity: isFocused ? 0.36 : 0.2,
+            lineCap: "round",
+            lineJoin: "round"
+          }).addTo(disruptionLayerGroup);
+
+          // Main animated dashed highlight
+          const lineOverlay = L.polyline(coords, {
+            color: meta.color,
+            weight: isFocused ? 6 : 4.5,
+            opacity: 0.96,
+            dashArray: alert.severity === "replacement_bus" ? "10,8" : (alert.severity === "changed_timetable" ? "6,6" : "4,6"),
+            className: alert.severity === "replacement_bus" ? "trackwork-pulse" : "",
+            lineCap: "round",
+            lineJoin: "round"
+          });
+
+          lineOverlay.bindTooltip(
+            `<div class="text-xs"><div class="font-bold">${alert.lines.join(', ')} · ${meta.label}</div><div>${alert.title}</div></div>`,
+            { sticky: true, className: "station-label" }
+          );
+          lineOverlay.on("click", () => focusAlert(alert.id, false));
+          lineOverlay.addTo(disruptionLayerGroup);
+
+          // Place midpoint badge icon on first segment of each alert
+          if (segIdx === 0) {
+            const mid = coords[Math.floor(coords.length / 2)];
+            const badgeHtml = alert.severity === "replacement_bus"
+              ? `<div class="bus-badge-icon" title="${alert.title}">B</div>`
+              : `<div class="info-badge-icon" title="${alert.title}">i</div>`;
+            const icon = L.divIcon({
+              html: badgeHtml,
+              className: "",
+              iconSize: [26, 26],
+              iconAnchor: [13, 13]
+            });
+            L.marker(mid, { icon })
+              .bindTooltip(`<strong>${alert.lines.join(', ')}</strong>: ${alert.title}`, { direction: "top", offset: [0, -10], className: "station-label" })
+              .on("click", () => focusAlert(alert.id, true))
+              .addTo(disruptionLayerGroup);
+          }
+        });
+      });
+    }
+
+    function focusAlert(alertId, zoomTo) {
+      focusedAlertId = focusedAlertId === alertId ? null : alertId;
+      renderAll();
+      if (focusedAlertId && zoomTo) {
+        const alert = alertsForDate(selectedDate).find(a => a.id === focusedAlertId);
+        if (alert && alert.segments && alert.segments.length) {
+          const pts = alert.segments.flat().map(s => STATIONS[s]).filter(Boolean);
+          if (pts.length >= 2) {
+            map.fitBounds(L.latLngBounds(pts), { padding: [55, 55], maxZoom: 14 });
+          }
+        }
+      }
+      const el = document.querySelector(`[data-alert-card="${alertId}"]`);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    // =========================================================================
+    // 6. UI RENDERERS
+    // =========================================================================
+    function renderLineFilters() {
+      const container = document.getElementById("lineFilterBar");
+      const activeLinesToday = new Set();
+      alertsForDate(selectedDate).forEach(a => (a.lines || []).forEach(l => activeLinesToday.add(l)));
+
+      const allBtn = `<button data-line="ALL" class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
+        selectedLine === "ALL"
+          ? "bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white"
+          : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+      }">All</button>`;
+
+      const chips = LINE_ORDER.map(code => {
+        const line = LINES[code];
+        const isActive = selectedLine === code;
+        const hasAlert = activeLinesToday.has(code);
+        return `<button data-line="${code}" class="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-bold border transition ${
+          isActive
+            ? "text-white shadow-sm"
+            : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700"
+        }" style="${isActive ? `background:${line.color};border-color:${line.color};` : ''}">
+          ${hasAlert && !isActive ? `<span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>` : ''}
+          <span>${code}</span>
+        </button>`;
+      }).join("");
+
+      container.innerHTML = allBtn + chips;
+      container.querySelectorAll("button[data-line]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectedLine = btn.dataset.line;
+          focusedAlertId = null;
+          renderAll();
+        });
+      });
+    }
+
+    function renderAlertsList() {
+      const container = document.getElementById("alertsList");
+      const published = isPublishedDate(selectedDate);
+      const list = filteredAlertsForDate(selectedDate);
+      const totalToday = alertsForDate(selectedDate).length;
+
+      if (!published) {
+        container.innerHTML = `
+          <div class="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-4 text-center space-y-2">
+            <div class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-500">
+              <i data-lucide="calendar-clock" class="w-5 h-5"></i>
+            </div>
+            <div class="text-sm font-semibold">Trackwork not yet published</div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Transport for NSW usually releases detailed trackwork notices about <strong>two weeks in advance</strong>.
+              Once live on <strong>trackwork.edwardwebb.org</strong>, the daily updater automatically fills in this date as soon as TfNSW publishes it.
+            </p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="rounded-xl border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50/70 dark:bg-emerald-950/30 p-4 text-center space-y-1.5">
+            <div class="w-9 h-9 rounded-full bg-emerald-100 dark:bg-emerald-900/60 flex items-center justify-center mx-auto text-emerald-600 dark:text-emerald-300">
+              <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+            </div>
+            <div class="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
+              ${totalToday === 0 ? "No major planned trackwork" : "No matching alerts for current filter"}
+            </div>
+            <p class="text-xs text-emerald-700/80 dark:text-emerald-300/80">
+              ${totalToday === 0 ? "All Sydney Trains, Metro & Intercity lines are scheduled to run normally." : "Try clearing the line or impact filter to see all alerts for this day."}
+            </p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = list.map(alert => {
+        const meta = severityMeta(alert.severity);
+        const isFocused = focusedAlertId === alert.id;
+        const badges = (alert.lines || []).map(code => {
+          const line = LINES[code] || { color: "#475569" };
+          return `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold text-white" style="background:${line.color}">${code}</span>`;
+        }).join(" ");
+
+        return `
+          <article data-alert-card="${alert.id}" class="cursor-pointer rounded-xl border p-3.5 transition ${
+            isFocused
+              ? "border-blue-500 ring-2 ring-blue-500/20 bg-blue-50/40 dark:bg-blue-950/20"
+              : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700"
+          }">
+            <div class="flex items-start justify-between gap-2 mb-1.5">
+              <div class="flex flex-wrap items-center gap-1">${badges}</div>
+              <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${meta.bg} ${meta.text} ${meta.border}">
+                ${meta.label}
+              </span>
+            </div>
+            <h3 class="text-[13px] font-bold leading-snug text-slate-900 dark:text-slate-100">${alert.title}</h3>
+            <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">${alert.summary}</p>
+            <div class="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+              ${alert.time_window ? `<div class="flex items-center gap-1.5"><i data-lucide="clock" class="w-3.5 h-3.5 shrink-0"></i><span>${alert.time_window}</span></div>` : ''}
+              ${alert.alternative ? `<div class="flex items-start gap-1.5"><i data-lucide="bus" class="w-3.5 h-3.5 shrink-0 mt-0.5"></i><span>${alert.alternative}</span></div>` : ''}
+              <div class="flex items-center justify-between pt-1">
+                <span class="text-blue-600 dark:text-blue-400 font-medium">Click to zoom corridor</span>
+                ${alert.source_url ? `<a href="${alert.source_url}" target="_blank" rel="noopener noreferrer" class="hover:underline text-slate-500 dark:text-slate-400 inline-flex items-center gap-0.5" onclick="event.stopPropagation()">TfNSW notice <i data-lucide="external-link" class="w-3 h-3"></i></a>` : ''}
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      container.querySelectorAll("[data-alert-card]").forEach(card => {
+        card.addEventListener("click", () => focusAlert(card.dataset.alertCard, true));
+      });
+      lucide.createIcons();
+    }
+
+    function renderMapBanner() {
+      const heading = document.getElementById("mapDateHeading");
+      const sub = document.getElementById("mapDateSub");
+      const pill = document.getElementById("mapSeverityPill");
+
+      const sev = severityOfDay(selectedDate);
+      const meta = severityMeta(sev);
+      const count = alertsForDate(selectedDate).length;
+
+      heading.textContent = fmtLongDate(selectedDate);
+      sub.textContent = !isPublishedDate(selectedDate)
+        ? "Schedule pending publication by TfNSW"
+        : count === 0
+          ? "No major trackwork notices for this date"
+          : `${count} active ${count === 1 ? "alert" : "alerts"} · click any highlighted corridor for details`;
+
+      pill.className = `px-2 py-0.5 rounded-full text-[11px] font-semibold border ${meta.bg} ${meta.text} ${meta.border}`;
+      pill.textContent = meta.label;
+    }
+
+    function renderDateStrip() {
+      const strip = document.getElementById("dateStrip");
+      strip.innerHTML = dates.map((iso, idx) => {
+        const isSelected = iso === selectedDate;
+        const wknd = isWeekend(iso);
+        const sev = severityOfDay(iso);
+        const meta = severityMeta(sev);
+        const showMonth = idx === 0 || fmtDayNum(iso) === 1;
+
+        return `
+          <button data-date="${iso}" class="shrink-0 flex flex-col items-center justify-center min-w-[50px] px-1.5 py-1.5 rounded-xl border transition ${
+            isSelected
+              ? "bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white shadow-sm"
+              : wknd
+                ? "bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+                : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+          }">
+            <span class="text-[9px] font-bold tracking-wider ${isSelected ? "opacity-80" : "text-slate-400"}">${showMonth ? fmtMonthShort(iso) : fmtShortDay(iso)}</span>
+            <span class="text-sm font-bold leading-tight">${fmtDayNum(iso)}</span>
+            <span class="mt-0.5 w-2 h-2 rounded-full" style="background:${sev === 'pending' ? 'transparent' : meta.color};${sev === 'pending' ? 'border:1.5px solid #94a3b8;' : ''}"></span>
+          </button>
+        `;
+      }).join("");
+
+      strip.querySelectorAll("button[data-date]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectDate(btn.dataset.date);
+        });
+      });
+
+      const activeBtn = strip.querySelector(`button[data-date="${selectedDate}"]`);
+      if (activeBtn) activeBtn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+
+    function updateHeaderMeta() {
+      const updated = dataset.meta?.updated_at
+        ? new Date(dataset.meta.updated_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
+        : "30 Dec 2026";
+      const totalDays = dates.length;
+      document.getElementById("dataUpdatedSubtitle").textContent =
+        `Updated ${updated} · Next ${totalDays} days · Sydney Trains, Metro & Intercity`;
+    }
+
+    function renderAll() {
+      renderMapBanner();
+      renderLineFilters();
+      renderBaseNetwork();
+      renderDisruptionOverlays();
+      renderAlertsList();
+      renderDateStrip();
+      updateHeaderMeta();
+    }
+
+    function selectDate(iso) {
+      if (!dates.includes(iso)) return;
+      selectedDate = iso;
+      focusedAlertId = null;
+      renderAll();
+    }
+
+    function stepDate(delta) {
+      const idx = dates.indexOf(selectedDate);
+      if (idx === -1) return;
+      const nextIdx = (idx + delta + dates.length) % dates.length;
+      selectDate(dates[nextIdx]);
+    }
+
+    function togglePlay() {
+      isPlaying = !isPlaying;
+      document.getElementById("playIcon").classList.toggle("hidden", isPlaying);
+      document.getElementById("pauseIcon").classList.toggle("hidden", !isPlaying);
+      document.getElementById("playLabel").textContent = isPlaying ? "Pause" : "Play";
+
+      if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+      }
+      if (isPlaying) {
+        playTimer = setInterval(() => stepDate(1), 1600);
+      }
+    }
+
+    function applyTheme(dark) {
+      isDark = dark;
+      document.documentElement.classList.toggle("dark", dark);
+      try { localStorage.setItem("trackwork-theme", dark ? "dark" : "light"); } catch (_) {}
+      if (map) {
+        setBasemapTiles(dark);
+        renderStations();
+      }
+    }
+
+    // =========================================================================
+    // 7. INITIALIZE EVENTS & OPTIONAL LIVE ./data/trackwork.json FETCH
+    // =========================================================================
+    async function tryLoadExternalJson() {
+      // Only fetch relative data when hosted over http(s) on a domain (e.g. trackwork.edwardwebb.org)
+      if (!/^https?:/.test(window.location.protocol)) return;
+      try {
+        const res = await fetch("./data/trackwork.json", { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json && json.meta && Array.isArray(json.alerts)) {
+          dataset = json;
+          dates = buildDateRange(dataset.meta.start_date || "2026-12-30", dataset.meta.days || 32);
+          selectedDate = dates[0];
+          renderAll();
+          showToast("Loaded live daily trackwork data");
+        }
+      } catch (_) {
+        // Fallback silently to embedded verified dataset
+      }
+    }
+
+    function bindEvents() {
+      document.getElementById("prevDayBtn").addEventListener("click", () => stepDate(-1));
+      document.getElementById("nextDayBtn").addEventListener("click", () => stepDate(1));
+      document.getElementById("playPauseBtn").addEventListener("click", togglePlay);
+      document.getElementById("todayBtn").addEventListener("click", () => selectDate(dates[0]));
+
+      document.getElementById("severityFilter").addEventListener("change", (e) => {
+        selectedSeverity = e.target.value;
+        focusedAlertId = null;
+        renderAll();
+      });
+
+      document.getElementById("themeToggleBtn").addEventListener("click", () => applyTheme(!isDark));
+
+      document.getElementById("fitNetworkBtn").addEventListener("click", () => {
+        map.fitBounds([[-34.52, 150.62], [-33.38, 151.38]], { padding: [24, 24] });
+      });
+      document.getElementById("zoomCbdBtn").addEventListener("click", () => {
+        map.setView([-33.868, 151.207], 13);
+      });
+      document.getElementById("zoomMetroBtn").addEventListener("click", () => {
+        map.setView([-33.868, 151.05], 11);
+      });
+
+      // Modal
+      const modal = document.getElementById("infoModal");
+      document.getElementById("openInfoBtn").addEventListener("click", () => {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      });
+      [document.getElementById("closeInfoBtn"), document.getElementById("closeInfoBtnBottom")].forEach(btn => {
+        btn.addEventListener("click", () => {
+          modal.classList.add("hidden");
+          modal.classList.remove("flex");
+        });
+      });
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) {
+          modal.classList.add("hidden");
+          modal.classList.remove("flex");
+        }
+      });
+
+      // JSON File Import
+      const fileInput = document.getElementById("importJsonInput");
+      document.getElementById("importJsonBtn").addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!parsed || !Array.isArray(parsed.alerts)) {
+              showToast("Invalid JSON — expected { meta, alerts }");
+              return;
+            }
+            dataset = {
+              meta: parsed.meta || dataset.meta,
+              alerts: parsed.alerts
+            };
+            dates = buildDateRange(dataset.meta.start_date || "2026-12-30", dataset.meta.days || 32);
+            selectedDate = dates[0];
+            focusedAlertId = null;
+            renderAll();
+            showToast(`Loaded ${parsed.alerts.length} alerts from ${file.name}`);
+          } catch (_) {
+            showToast("Could not parse JSON file");
+          }
+        };
+        reader.readAsText(file);
+        fileInput.value = "";
+      });
+
+      // Keyboard navigation
+      document.addEventListener("keydown", (e) => {
+        if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA") return;
+        if (e.key === "ArrowRight") stepDate(1);
+        else if (e.key === "ArrowLeft") stepDate(-1);
+        else if (e.key === " ") {
+          e.preventDefault();
+          togglePlay();
+        }
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      try {
+        if (localStorage.getItem("trackwork-theme") === "dark") isDark = true;
+      } catch (_) {}
+      document.documentElement.classList.toggle("dark", isDark);
+
+      dates = buildDateRange(dataset.meta.start_date, dataset.meta.days);
+      selectedDate = dates[0];
+
+      initMap();
+      bindEvents();
+      renderAll();
+      lucide.createIcons();
+      tryLoadExternalJson();
+    });
+  </script>
+</body>
+</html>
